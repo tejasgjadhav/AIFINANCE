@@ -297,6 +297,7 @@ tr:hover td{background:#fafcff}
       <div class="tot"><span>Audit total</span><b id="tAU"></b></div>
       <div class="tot"><span>Final total</span><b id="tFin" style="color:var(--blue2)"></b></div>
       <div class="why" id="finWhy"></div>
+      <div style="display:flex;gap:6px;margin-bottom:8px"><input id="cmt" placeholder="Examiner comment on selected question" style="flex:1;padding:7px 9px;border:1px solid var(--line);border-radius:6px;font-size:13px"><button class="btn" id="bCmt">Add</button></div>
       <button class="btn sec" id="bFb" style="width:100%;margin-bottom:8px">Student feedback</button>
       <button class="btn sec" id="bLive" style="width:100%;margin-bottom:8px">Mark selected answer live with Claude</button>
       <div id="liveOut" class="why" style="margin-top:0"></div>
@@ -524,7 +525,7 @@ $('toDash').onclick=()=>{renderDash();window.scrollTo(0,0);};
 
 /* ---------- answer sheet viewer ---------- */
 let cur=null,selQ=null,obs=null;
-const STAMPS=[0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,6,7,8,9,10];
+const STAMPS=[0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,9.5,10];
 function openSheet(i){const s=S[i];if(s.status==='scan'){toast('Run the AI marking first.');return;}
  cur=s;selQ=null;$('vDash').classList.add('hidden');$('vSheet').classList.remove('hidden');window.scrollTo(0,0);
  $('tools').innerHTML=`<button class="t back" onclick="renderDash()">◀ Back</button><div class="hd">Marks</div>`+STAMPS.map(m=>`<button class="t" onclick="stampQ(${m})">${m===0.5?'½':m}</button>`).join('')+`<div class="hd">Undo</div><button class="t" onclick="undoQ()">↺</button>`;
@@ -557,6 +558,7 @@ function drawMarks(){const s=cur;P.forEach(p=>{const q=p.q,id=q.replace('.','_')
  mg.innerHTML=h;
  let n='';if(s.ai[q]!==null&&s.note[q])n+=`<span class="anote">${s.note[q]}</span>`;
  if(s.ai[q]!==null&&s.au[q]!==s.ai[q]&&s.auNote[q])n+=`<br><span class="anote au">${s.auNote[q]} (${fmt(s.au[q])})</span>`;
+ if(s.cm&&s.cm[q])n+=`<br><span class="anote" style="color:#1550c8;background:#fff3a8;font-style:normal;font-weight:600">Examiner: ${esc(s.cm[q])}</span>`;
  nt.innerHTML=n;});}
 function renderSide(){const s=cur,mm=mismatchQs(s);
  $('qtb').innerHTML=P.map(p=>{const q=p.q,d=s.ai[q]!==null?s.au[q]-s.ai[q]:0;
@@ -620,10 +622,13 @@ function feedback(s){const t=finT(s),good=[],brush=[],miss=[];
  <h2 style="font-size:14px;color:var(--red);margin-top:10px">Brush up</h2>
  <ul class="rules">${brush.length?brush.map(x=>`<li><b>${TOPIC[x]}</b> (${x}, ${fmt(finM(s,x))}/${P[QI[x]].max}): ${esc(s.note[x]||'Revise this topic and add the key points.')}</li>`).join(''):'<li>Nothing major. Keep the same depth in every answer.</li>'}
  ${miss.map(x=>`<li><b>${TOPIC[x]}</b> (${x}): not attempted. Attempt every compulsory question; part marks are given.</li>`).join('')}</ul>
+ ${s.cm&&Object.keys(s.cm).length?`<h2 style="font-size:14px;color:#1550c8;margin-top:10px">Examiner comments</h2><ul class="rules">${Object.entries(s.cm).map(([q,c])=>`<li><b>${TOPIC[q]}</b> (${q}): <span style="background:#fff3a8">${esc(c)}</span></li>`).join('')}</ul>`:''}
  <h2 style="font-size:14px;margin-top:10px">Next step</h2>
- <p class="note-demo">${t>=40?'Strong paper. Push the case-study answers further with a concrete control or number.':t>=30?'Good grasp of concepts. Turn partial answers into full ones by naming every step, as in the notes above.':t>=20?'You know the main ideas. Learn the definitions word for word and write the steps in order.':'Revise the Section 1 definitions first, then practise one case-study answer with roles, steps and controls.'}</p>`;}
+ <p class="note-demo">${t>=40?'Strong paper. Push the case-study answers further with a concrete control or number.':t>=30?'Good grasp of concepts. Turn partial answers into full ones by naming every step, as in the notes above.':t>=20?'You know the main ideas. Learn the definitions word for word and write the steps in order.':'Revise the Section 1 definitions first, then practise one case-study answer with roles, steps and controls.'}</p>
+ <p class="note-demo" style="margin-top:10px;background:#eef9f2;border:1px solid var(--green);padding:8px 10px;border-radius:6px">This feedback is written for the student automatically from the marks and notes. The examiner does not write it by hand, and the student does not need a follow-up meeting to learn what to improve.</p>`;}
 $('bFb').onclick=()=>{$('fbBox').innerHTML=feedback(cur);$('fbWrap').classList.remove('hidden');};
 
+$('bCmt').onclick=()=>{if(!selQ){toast('Select a question row first.');return;}const t=$('cmt').value.trim();if(!t)return;cur.cm=cur.cm||{};cur.cm[selQ]=t;$('cmt').value='';drawMarks();toast('Comment added to '+selQ);};
 /* ---------- start ---------- */
 build();load();
 if(sessionStorage.getItem('osm_user')&&ACCOUNTS[sessionStorage.getItem('osm_user')])signIn(sessionStorage.getItem('osm_user'));

@@ -179,6 +179,7 @@ tr:hover td{background:#fafcff}
       <button class="btn" id="bAI">Run AI marking</button>
       <button class="btn" id="bAudit" disabled>Run independent audit</button>
       <button class="btn" id="bQueue" disabled>Build human audit queue</button>
+      <button class="btn" id="bDemo" style="background:var(--green);border-color:var(--green)">▶ Watch AI mark a sheet</button>
       <button class="btn sec" id="bFast">Run steps 2 to 4 at once</button>
       <button class="btn sec" id="bReset">Reset demo</button>
     </div>
@@ -289,7 +290,7 @@ tr:hover td{background:#fafcff}
   <div class="tools" id="tools"></div>
   <div class="sheetpane" id="pane"></div>
   <div class="side">
-    <div class="sh"><div class="id" id="shId"></div><div class="meta" id="shMeta"></div><div id="shWhy" style="margin-top:6px"></div></div>
+    <div class="sh"><div class="id" id="shId"></div><div class="meta" id="shMeta"></div><div id="shWhy" style="margin-top:6px"></div><button class="btn" id="bWatch" style="width:100%;margin-top:8px;padding:10px;font-size:14px;background:var(--green);border-color:var(--green)">▶ Watch AI mark this sheet</button></div>
     <div class="tbl"><table>
       <thead><tr><th>Q</th><th>Max</th><th>AI</th><th>Audit</th><th>Examiner</th></tr></thead>
       <tbody id="qtb"></tbody>
@@ -299,7 +300,6 @@ tr:hover td{background:#fafcff}
       <div class="tot"><span>Audit total</span><b id="tAU"></b></div>
       <div class="tot"><span>Final total</span><b id="tFin" style="color:var(--blue2)"></b></div>
       <div class="why" id="finWhy"></div>
-      <button class="btn" id="bWatch" style="width:100%;margin-bottom:8px;background:var(--green);border-color:var(--green)">▶ Watch AI mark this sheet</button>
       <div style="display:flex;gap:6px;margin-bottom:8px"><input id="cmt" placeholder="Examiner comment on selected question" style="flex:1;padding:7px 9px;border:1px solid var(--line);border-radius:6px;font-size:13px"><button class="btn" id="bCmt">Add</button></div>
       <button class="btn sec" id="bFb" style="width:100%;margin-bottom:8px">Student feedback</button>
       <button class="btn sec" id="bLive" style="width:100%;margin-bottom:8px">Mark selected answer live with Claude</button>
@@ -472,7 +472,7 @@ function fmt(x){return x===null||x===undefined?'–':(Number.isInteger(x)?x:x.to
 function renderDash(){
  $('vDash').classList.remove('hidden');$('vSheet').classList.add('hidden');
  ['s1','s2','s3','s4','s5'].forEach((s,i)=>{$(s).className='step'+(i<=stage?' done':'')+(i===stage+1?' on':'');});
- $('bAI').disabled=busy||stage>=1;$('bAudit').disabled=busy||stage!==1;$('bQueue').disabled=busy||stage!==2;$('bFast').disabled=busy||stage>=3;
+ $('bAI').disabled=busy||stage>=1;$('bDemo').disabled=busy;$('bAudit').disabled=busy||stage!==1;$('bQueue').disabled=busy||stage!==2;$('bFast').disabled=busy||stage>=3;
  const marked=S.filter(s=>s.status!=='scan').length;
  $('k1').textContent=S.length;$('k2').textContent=marked;
  if(stage>=2){let n=0,a=0;S.forEach(s=>P.forEach(p=>{if(s.ai[p.q]!==null){n++;if(s.ai[p.q]===s.au[p.q])a++;}}));$('k3').textContent=Math.round(100*a/n)+'%';}else $('k3').textContent='–';
@@ -646,6 +646,7 @@ $('bWatch').onclick=async()=>{const s=cur;$('bWatch').disabled=true;
   await sleep(p.s===1?450:800);el.classList.remove('scan');}
  tag.textContent=`AI total ${fmt(aiT(s))} / 50 · audit ${fmt(auT(s))} · writing student feedback...`;await sleep(1500);
  tag.remove();drawMarks();renderSide();$('bWatch').disabled=false;$('bFb').click();};
+$('bDemo').onclick=async()=>{if(stage<1)await runAI(true);if(stage<2)await runAudit(true);if(stage<3)buildQueue();openSheet(FLAG_SHEET);setTimeout(()=>$('bWatch').click(),600);};
 /* ---------- start ---------- */
 build();load();
 if(sessionStorage.getItem('osm_user')&&ACCOUNTS[sessionStorage.getItem('osm_user')])signIn(sessionStorage.getItem('osm_user'));

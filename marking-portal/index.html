@@ -105,6 +105,8 @@ tr:hover td{background:#fafcff}
 .page .head{position:absolute;top:18px;left:110px;font-family:Caveat,cursive;font-size:22px;color:#203a7a}
 .ans{position:relative;margin-bottom:12px;font-family:Caveat,cursive;font-size:23px;line-height:34px;color:#1c2f6b;border-radius:4px;transition:background .3s}
 .ans.hl{background:rgba(255,214,102,.35)}
+.ans.scan{background:linear-gradient(90deg,rgba(45,108,223,.08),rgba(45,108,223,.22));box-shadow:inset 3px 0 0 #2d6cdf}
+#scanTag{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:#1f4e9c;color:#fff;font-weight:600;padding:8px 16px;border-radius:8px;z-index:30;font-size:14px}
 .ans .ql{font-weight:600}
 .ans .mg{position:absolute;left:-104px;top:2px;width:88px;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
 .stamp{font-family:Inter,sans-serif;font-size:11px;font-weight:700;color:var(--red);border:2px solid var(--red);border-radius:14px;padding:1px 7px;background:rgba(255,255,255,.7);white-space:nowrap;transform:rotate(-4deg)}
@@ -297,6 +299,7 @@ tr:hover td{background:#fafcff}
       <div class="tot"><span>Audit total</span><b id="tAU"></b></div>
       <div class="tot"><span>Final total</span><b id="tFin" style="color:var(--blue2)"></b></div>
       <div class="why" id="finWhy"></div>
+      <button class="btn" id="bWatch" style="width:100%;margin-bottom:8px;background:var(--green);border-color:var(--green)">▶ Watch AI mark this sheet</button>
       <div style="display:flex;gap:6px;margin-bottom:8px"><input id="cmt" placeholder="Examiner comment on selected question" style="flex:1;padding:7px 9px;border:1px solid var(--line);border-radius:6px;font-size:13px"><button class="btn" id="bCmt">Add</button></div>
       <button class="btn sec" id="bFb" style="width:100%;margin-bottom:8px">Student feedback</button>
       <button class="btn sec" id="bLive" style="width:100%;margin-bottom:8px">Mark selected answer live with Claude</button>
@@ -629,6 +632,20 @@ function feedback(s){const t=finT(s),good=[],brush=[],miss=[];
 $('bFb').onclick=()=>{$('fbBox').innerHTML=feedback(cur);$('fbWrap').classList.remove('hidden');};
 
 $('bCmt').onclick=()=>{if(!selQ){toast('Select a question row first.');return;}const t=$('cmt').value.trim();if(!t)return;cur.cm=cur.cm||{};cur.cm[selQ]=t;$('cmt').value='';drawMarks();toast('Comment added to '+selQ);};
+$('bWatch').onclick=async()=>{const s=cur;$('bWatch').disabled=true;
+ const tag=document.createElement('div');tag.id='scanTag';document.body.appendChild(tag);
+ document.querySelectorAll('.mg').forEach(e=>e.innerHTML='');document.querySelectorAll('[id^=nt_]').forEach(e=>e.innerHTML='');
+ for(const q of s.order){const id=q.replace('.','_'),el=$('a_'+id),p=P[QI[q]];if(!el)continue;
+  el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('scan');
+  tag.textContent=`AI reading the scan: ${q} (${p.max} mark${p.max>1?'s':''})`;await sleep(p.s===1?650:1100);
+  const m=s.ai[q];
+  if(m===null)tag.textContent=`${q}: not attempted`;
+  else{tag.textContent=`${q}: ${fmt(m)} / ${p.max}`+(s.note[q]?` · ${s.note[q]}`:' · correct');
+   $('mg_'+id).innerHTML=`<span class="stamp"><span class="tk">${tk(m,p.max)}</span> ${fmt(m)}</span><span class="qtag">(${q}) AI</span>`;
+   if(s.note[q])$('nt_'+id).innerHTML=`<span class="anote">${s.note[q]}</span>`;}
+  await sleep(p.s===1?450:800);el.classList.remove('scan');}
+ tag.textContent=`AI total ${fmt(aiT(s))} / 50 · audit ${fmt(auT(s))} · writing student feedback...`;await sleep(1500);
+ tag.remove();drawMarks();renderSide();$('bWatch').disabled=false;$('bFb').click();};
 /* ---------- start ---------- */
 build();load();
 if(sessionStorage.getItem('osm_user')&&ACCOUNTS[sessionStorage.getItem('osm_user')])signIn(sessionStorage.getItem('osm_user'));

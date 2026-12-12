@@ -198,18 +198,6 @@ tr:hover td{background:#fafcff}
     </table></div>
   </div>
 
-  <div class="card">
-    <h2>Time saved: estimate for this class</h2>
-    <p class="note-demo">Change the minutes to match your own marking. The queue size comes from step 4 once it has run; before that the calculator assumes 40% of sheets go to a human.</p>
-    <div class="calc">
-      <label>Answer sheets <input type="number" id="cN" value="120" min="1"></label>
-      <label>Minutes to mark one sheet by hand <input type="number" id="cM" value="12" min="1"></label>
-      <label>Minutes for a focused human audit of one sheet <input type="number" id="cH" value="5" min="1"></label>
-      <label>Minutes to finish one paper on the portal <input type="number" id="cF" value="1" min="0" step="0.5"></label>
-    </div>
-    <div class="calcout" id="cOut"></div>
-  </div>
-
   <div class="kpis">
     <div class="kpi"><div class="v" id="k1">0</div><div class="l">Answer sheets</div></div>
     <div class="kpi"><div class="v" id="k2">0</div><div class="l">Marked by AI</div></div>
@@ -487,7 +475,6 @@ function renderDash(){
  $('k4').textContent=stage>=3?S.filter(s=>s.why.length).length:'–';
  $('k5').textContent=S.filter(s=>s.status==='hd'||(s.status==='fin'&&s.why.length)).length;
  $('k6').textContent=S.filter(s=>s.status==='fin').length;
- calc();
  // bars
  const b={low:0,mid1:0,mid2:0,high:0};if(stage>=1)S.forEach(s=>{const t=finT(s);if(t<20)b.low++;else if(t<30)b.mid1++;else if(t<40)b.mid2++;else b.high++;});
  const mx=Math.max(1,...Object.values(b));
@@ -501,15 +488,6 @@ function renderDash(){
   <td>${s.why.map(w=>`<span class="chip ${CH[w][1]}">${CH[w][0]}</span>`).join('')}</td>
   <td><button class="btn sec" style="padding:4px 10px;font-size:12px" onclick="openSheet(${s.i})">${s.status==='fin'?'ReCheck':'Check'} Answersheet</button></td></tr>`;}).join('')||`<tr><td colspan="8" style="color:var(--mut)">No sheets in this view yet.</td></tr>`;
 }
-function hm(min){const h=Math.floor(min/60),m=Math.round(min%60);return h?`${h} h ${m} min`:`${m} min`;}
-function calc(){const N=+$('cN').value||0,M=+$('cM').value||0,H=+$('cH').value||0,F=+$('cF').value||0;
- const share=stage>=3?S.filter(s=>s.why.length).length/S.length:0.4;const q=Math.round(N*share);
- const manual=N*M,ai=q*H+N*F,saved=manual-ai;
- $('cOut').innerHTML=`<div><b>${hm(manual)}</b><span>By hand: ${N} sheets × ${M} min</span></div>
- <div><b>${q} sheets</b><span>Human audit queue (${Math.round(share*100)}%${stage>=3?', from this demo':', assumed'})</span></div>
- <div><b>${hm(ai)}</b><span>Examiner time with AI: ${q} audits × ${H} min + ${N} finishes × ${F} min</span></div>
- <div class="win"><b>${hm(Math.max(0,saved))}</b><span>Examiner time saved (${manual?Math.round(100*saved/manual):0}%). Every sheet still gets two independent AI reads.</span></div>`;}
-['cN','cM','cH','cF'].forEach(id=>$(id).oninput=calc);
 document.querySelectorAll('#filt button').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('#filt button').forEach(x=>x.classList.toggle('on',x===b));renderDash();});
 
 async function runAI(fast){busy=true;renderDash();logl('AI marker started. Reading every page of every sheet.','g');

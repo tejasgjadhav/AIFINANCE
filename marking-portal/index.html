@@ -273,6 +273,7 @@ tr:hover td{background:#fafcff}
         <tr><td>Half marks were rounded in the total (29.5 shown as 30).</td><td>Totals keep half marks exactly as given.</td></tr>
         <tr><td>Opening a finished paper to recheck it reset it to In progress.</td><td>A finished paper opens for recheck and stays finished unless a mark is changed.</td></tr>
         <tr><td>The screen layout changed between sessions, so positions had to be measured again.</td><td>The layout is fixed. Marks and notes are tied to questions, not to screen positions.</td></tr>
+        <tr><td>The student got marks per question and nothing else.</td><td>Every student gets their own feedback: what they did well, what to brush up with the reason, a quality judgement on concepts, explanation, applied thinking and completeness, and a next step.</td></tr>
         <tr><td>There was no place for a second marker, an audit or a reason per mark.</td><td>AI marks, audit marks, the difference and the examiner's mark sit side by side for every question.</td></tr>
       </tbody>
     </table></div>
@@ -308,6 +309,7 @@ tr:hover td{background:#fafcff}
       <div class="tot"><span>Audit total</span><b id="tAU"></b></div>
       <div class="tot"><span>Final total</span><b id="tFin" style="color:var(--blue2)"></b></div>
       <div class="why" id="finWhy"></div>
+      <button class="btn sec" id="bFb" style="width:100%;margin-bottom:8px">Student feedback</button>
       <button class="btn sec" id="bLive" style="width:100%;margin-bottom:8px">Mark selected answer live with Claude</button>
       <div id="liveOut" class="why" style="margin-top:0"></div>
       <button class="btn" id="bFinish" style="width:100%">Finish Paper</button>
@@ -316,6 +318,8 @@ tr:hover td{background:#fafcff}
 </div>
 </div>
 
+<div id="fbWrap" class="hidden" style="position:fixed;inset:0;background:rgba(15,23,38,.55);z-index:40;display:flex;align-items:center;justify-content:center;padding:20px" onclick="if(event.target===this)this.classList.add('hidden')">
+ <div class="card" style="max-width:720px;width:100%;max-height:88vh;overflow:auto;margin:0" id="fbBox"></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -618,6 +622,29 @@ Reply with JSON only: {"marks": number, "verdict": "correct"|"partial"|"wrong", 
   $('liveOut').innerHTML=`<b>Claude live, ${q}:</b> <span class="stamp" style="display:inline-block">${tk(+o.marks,p.max)} ${esc(o.marks)} / ${p.max}</span> (pre-computed AI: ${fmt(cur.ai[q])})`+(o.note?`<br><span class="anote">${esc(o.note)}</span>`:'')+(o.flag?`<br><span class="chip c-flag">${esc(o.flag)}</span>`:'')+`<br>To use it, click the ${esc(o.marks)} stamp on the left.`;
  }catch(e){$('liveOut').innerHTML=`<span style="color:var(--red)">Could not mark live: ${esc(e.message)}</span>`;}
  $('bLive').disabled=false;};
+
+/* ---------- student feedback ---------- */
+const TOPIC={'Q1.1':'LLM basics','Q1.2':'RAG','Q1.3':'Hallucination','Q1.4':'Prompting','Q1.5':'Reconciliation','Q1.6':'Data risk','Q1.7':'Prompt injection','Q1.8':'Tokens','Q1.9':'Human in the loop','Q1.10':'Value at Risk',
+ 'Q2.1':'How RAG works','Q2.2':'Agent loop','Q2.3':'Checking AI output','Q2.4':'RPA vs AI agents','Q2.5':'Client data protection','Q3.1':'Designing an agent crew','Q3.2':'Controls and root cause'};
+function feedback(s){const t=finT(s),good=[],brush=[],miss=[];
+ P.forEach(p=>{const m=finM(s,p.q);if(m===null||m===undefined){if(p.s!==2)miss.push(p.q);return;}
+  const r=m/p.max;if(r>=0.9)good.push(p.q);else if(r<0.7)brush.push(p.q);});
+ const s1=P.filter(p=>p.s===1).reduce((a,p)=>a+(finM(s,p.q)||0),0),s3=(finM(s,'Q3.1')||0)+(finM(s,'Q3.2')||0);
+ const att=P.filter(p=>finM(s,p.q)!==null&&finM(s,p.q)!==undefined).length;
+ const g=t>=40?['Excellent','fin']:t>=30?['Good','ai']:t>=20?['Satisfactory','hq']:['Needs improvement','c-low'];
+ const q=[['Concept accuracy (Section 1)',s1/10],['Explanation (Section 2, best 4)',(t-s1-s3)/20],['Applied thinking (case study)',s3/20],['Completeness',att/16]];
+ const bar=v=>`<div style="background:#eef1f6;border-radius:4px;height:8px;width:160px;display:inline-block;vertical-align:middle"><div style="height:8px;border-radius:4px;width:${Math.min(100,Math.round(v*100))}%;background:${v>=0.75?'var(--green)':v>=0.5?'var(--blue2)':'var(--red)'}"></div></div> ${Math.round(Math.min(1,v)*100)}%`;
+ return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">Feedback for roll ${s.roll}</h2><button class="btn sec" onclick="$('fbWrap').classList.add('hidden')">Close</button></div>
+ <p class="note-demo" style="margin:6px 0 12px">Total ${fmt(t)} / 50. Quality judgement: <span class="st ${g[1]}" style="font-size:12px">${g[0]}</span></p>
+ <table style="margin-bottom:12px">${q.map(x=>`<tr><td style="width:45%">${x[0]}</td><td>${bar(x[1])}</td></tr>`).join('')}</table>
+ <h2 style="font-size:14px;color:var(--green)">Done well</h2>
+ <ul class="rules">${good.length?good.map(x=>`<li><b>${TOPIC[x]}</b> (${x}): full or near-full marks.</li>`).join(''):'<li>No answer reached full marks yet. Start with the brush-up list below.</li>'}</ul>
+ <h2 style="font-size:14px;color:var(--red);margin-top:10px">Brush up</h2>
+ <ul class="rules">${brush.length?brush.map(x=>`<li><b>${TOPIC[x]}</b> (${x}, ${fmt(finM(s,x))}/${P[QI[x]].max}): ${esc(s.note[x]||'Revise this topic and add the key points.')}</li>`).join(''):'<li>Nothing major. Keep the same depth in every answer.</li>'}
+ ${miss.map(x=>`<li><b>${TOPIC[x]}</b> (${x}): not attempted. Attempt every compulsory question; part marks are given.</li>`).join('')}</ul>
+ <h2 style="font-size:14px;margin-top:10px">Next step</h2>
+ <p class="note-demo">${t>=40?'Strong paper. Push the case-study answers further with a concrete control or number.':t>=30?'Good grasp of concepts. Turn partial answers into full ones by naming every step, as in the notes above.':t>=20?'You know the main ideas. Learn the definitions word for word and write the steps in order.':'Revise the Section 1 definitions first, then practise one case-study answer with roles, steps and controls.'}</p>`;}
+$('bFb').onclick=()=>{$('fbBox').innerHTML=feedback(cur);$('fbWrap').classList.remove('hidden');};
 
 /* ---------- start ---------- */
 build();load();
